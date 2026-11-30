@@ -1,0 +1,22 @@
+name: Build Vita test apps
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  b5:
+    runs-on: ubuntu-latest
+    container: vitasdk/vitasdk:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Host sanity run (PC)
+        run: |
+          g++ -std=c++17 -O2 -Iinclude -Ivita/b5_bench -c vita/b5_bench/suite_o2.cpp -o /tmp/s2.o
+          g++ -std=c++17 -O3 -ffast-math -Iinclude -Ivita/b5_bench -c vita/b5_bench/suite_o3.cpp -o /tmp/s3.o
+          g++ -std=c++17 -O2 -Ivita/b5_bench vita/b5_bench/main.cpp vita/b5_bench/platform.cpp /tmp/s2.o /tmp/s3.o -lpthread -o /tmp/b5 && /tmp/b5 && wc -l /tmp/zerog_b5/B5_bench.csv
+      - name: Build VPK
+        run: |
+          cd vita/b5_bench && cmake -S . -B build && cmake --build build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zerog_b5_vpk
+          path: vita/b5_bench/build/zerog_b5.vpk
