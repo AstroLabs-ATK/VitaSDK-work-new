@@ -8,15 +8,23 @@ jobs:
     container: vitasdk/vitasdk:latest
     steps:
       - uses: actions/checkout@v4
+      - name: Locate project
+        run: |
+          B5=$(dirname "$(find . -path '*/vita/b5_bench/suite_o2.cpp' | head -n1)")
+          [ "$B5" = "." ] && { echo "suite_o2.cpp not found"; find . -name '*.cpp' | head -50; exit 1; }
+          ROOT=$(dirname "$(dirname "$B5")")
+          echo "B5=$B5" >> $GITHUB_ENV
+          echo "ROOT=$ROOT" >> $GITHUB_ENV
+          echo "B5=$B5 ROOT=$ROOT"
       - name: Host sanity run (PC)
         run: |
-          g++ -std=c++17 -O2 -Iinclude -Ivita/b5_bench -c vita/b5_bench/suite_o2.cpp -o /tmp/s2.o
-          g++ -std=c++17 -O3 -ffast-math -Iinclude -Ivita/b5_bench -c vita/b5_bench/suite_o3.cpp -o /tmp/s3.o
-          g++ -std=c++17 -O2 -Ivita/b5_bench vita/b5_bench/main.cpp vita/b5_bench/platform.cpp /tmp/s2.o /tmp/s3.o -lpthread -o /tmp/b5 && /tmp/b5 && wc -l /tmp/zerog_b5/B5_bench.csv
+          g++ -std=c++17 -O2 -I$ROOT/include -I$B5 -c $B5/suite_o2.cpp -o /tmp/s2.o
+          g++ -std=c++17 -O3 -ffast-math -I$ROOT/include -I$B5 -c $B5/suite_o3.cpp -o /tmp/s3.o
+          g++ -std=c++17 -O2 -I$B5 $B5/main.cpp $B5/platform.cpp /tmp/s2.o /tmp/s3.o -lpthread -o /tmp/b5 && /tmp/b5 && wc -l /tmp/zerog_b5/B5_bench.csv
       - name: Build VPK
         run: |
-          cd vita/b5_bench && cmake -S . -B build && cmake --build build
+          cd $B5 && cmake -S . -B build && cmake --build build
       - uses: actions/upload-artifact@v4
         with:
           name: zerog_b5_vpk
-          path: vita/b5_bench/build/zerog_b5.vpk
+          path: ${{ env.B5 }}/build/zerog_b5.vpk
