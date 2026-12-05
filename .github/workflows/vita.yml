@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Locate project
         run: |
-          B5=$(dirname "$(find . -path '*/vita/b5_bench/suite_o2.cpp' | head -n1)")
+          B5=$(dirname "$(find . -path '*/vita/b5_bench/suite_o2.cpp' | awk '{print length($0), $0}' | sort -n | head -n1 | cut -d' ' -f2-)")
           [ "$B5" = "." ] && { echo "suite_o2.cpp not found"; find . -name '*.cpp' | head -50; exit 1; }
           ROOT=$(dirname "$(dirname "$B5")")
           echo "B5=$B5" >> $GITHUB_ENV
@@ -35,7 +35,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Locate project
         run: |
-          M1=$(dirname "$(find . -path '*/vita/m1_audio/main.cpp' | head -n1)")
+          M1=$(dirname "$(find . -path '*/vita/m1_audio/main.cpp' | awk '{print length($0), $0}' | sort -n | head -n1 | cut -d' ' -f2-)")
           [ "$M1" = "." ] && { echo "m1_audio/main.cpp not found"; exit 1; }
           ROOT=$(dirname "$(dirname "$M1")")
           echo "M1=$M1" >> $GITHUB_ENV
@@ -60,7 +60,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Locate project
         run: |
-          FX=$(dirname "$(find . -path '*/vita/fx/CMakeLists.txt' | head -n1)")
+          FX=$(dirname "$(find . -path '*/vita/fx/CMakeLists.txt' | awk '{print length($0), $0}' | sort -n | head -n1 | cut -d' ' -f2-)")
           [ "$FX" = "." ] && { echo "vita/fx not found"; exit 1; }
           echo "FX=$FX" >> $GITHUB_ENV
           echo "ROOT=$(dirname "$(dirname "$FX")")" >> $GITHUB_ENV
@@ -90,7 +90,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Locate project
         run: |
-          FX=$(dirname "$(find . -path '*/vita/fx/CMakeLists.txt' | head -n1)")
+          FX=$(dirname "$(find . -path '*/vita/fx/CMakeLists.txt' | awk '{print length($0), $0}' | sort -n | head -n1 | cut -d' ' -f2-)")
           echo "FX=$FX" >> $GITHUB_ENV
       - name: Fetch QuickMenuReborn at the reviewed commit (headers + export list only; its binary is not built here)
         run: |
@@ -116,7 +116,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Locate project
         run: |
-          H=$(dirname "$(find . -path '*/vita/hud/CMakeLists.txt' | head -n1)")
+          H=$(dirname "$(find . -path '*/vita/hud/CMakeLists.txt' | awk '{print length($0), $0}' | sort -n | head -n1 | cut -d' ' -f2-)")
           [ "$H" = "." ] && { echo "vita/hud not found"; exit 1; }
           echo "H=$H" >> $GITHUB_ENV
       - name: Build HUD plugin and settings VPK
@@ -136,7 +136,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Locate project
         run: |
-          S=$(dirname "$(find . -path '*/vita/space/CMakeLists.txt' | head -n1)")
+          S=$(dirname "$(find . -path '*/vita/space/CMakeLists.txt' | awk '{print length($0), $0}' | sort -n | head -n1 | cut -d' ' -f2-)")
           [ "$S" = "." ] && { echo "vita/space not found"; exit 1; }
           echo "S=$S" >> $GITHUB_ENV
       - name: Build launcher VPK
@@ -154,7 +154,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Locate project
         run: |
-          P=$(dirname "$(find . -path '*/vita/player/CMakeLists.txt' | head -n1)")
+          P=$(dirname "$(find . -path '*/vita/player/CMakeLists.txt' | awk '{print length($0), $0}' | sort -n | head -n1 | cut -d' ' -f2-)")
           [ "$P" = "." ] && { echo "vita/player not found"; exit 1; }
           echo "P=$P" >> $GITHUB_ENV
       - name: Build player VPK
@@ -172,7 +172,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Locate project
         run: |
-          P=$(dirname "$(find . -path '*/vita/perf/CMakeLists.txt' | head -n1)")
+          P=$(dirname "$(find . -path '*/vita/perf/CMakeLists.txt' | awk '{print length($0), $0}' | sort -n | head -n1 | cut -d' ' -f2-)")
           [ "$P" = "." ] && { echo "vita/perf not found"; exit 1; }
           echo "P=$P" >> $GITHUB_ENV
       - name: Build perf VPK
@@ -196,7 +196,7 @@ jobs:
           test "$(git rev-parse HEAD)" = 791a80bc21574f8265153998b4777343b0efd1c6
       - name: Apply patch
         run: |
-          D=$(dirname "$(find "$GITHUB_WORKSPACE" -name vitacontrol_pro3.patch | head -n1)")
+          D=$(dirname "$(find "$GITHUB_WORKSPACE" -name vitacontrol_pro3.patch | awk '{print length($0), $0}' | sort -n | head -n1 | cut -d' ' -f2-)")
           cd /tmp/vc && git apply --check "$D/vitacontrol_pro3.patch" && git apply "$D/vitacontrol_pro3.patch"
           git apply --check "$D/vitacontrol_bootguard.patch" && git apply "$D/vitacontrol_bootguard.patch"
       - name: Build
