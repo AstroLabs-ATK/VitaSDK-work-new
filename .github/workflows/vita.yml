@@ -1,3 +1,4 @@
+
 name: Build Vita test apps
 on:
   push:
@@ -106,4 +107,111 @@ jobs:
           vita-libs-gen QuickMenuReborn.yml /tmp/qmr_stubs
           make -C /tmp/qmr_stubs
           ls /tmp/qmr_stubs/*.a
-          cp /tmp/qmr_stubs/*.a
+          cp /tmp/qmr_stubs/*.a $VITASDK/arm-vita-eabi/lib/
+      - name: Build the quick-menu widget plugin
+        run: |
+          cd $FX && cmake -S . -B buildq -DZGFX_BUILD_QMR=ON -DZGFX_QMR_DIR=/tmp/qmr/src && cmake --build buildq --target zgfx_qmr --verbose
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zerog_fx_qmr
+          path: ${{ env.FX }}/buildq/zgfx_qmr.suprx
+
+  hud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: vitasdk/vitasdk:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Locate project
+        run: |
+          H=$(dirname "$(find . -path '*/vita/hud/CMakeLists.txt' | awk '{print length($0), $0}' | sort -n | head -n1 | cut -d' ' -f2-)")
+          [ "$H" = "." ] && { echo "vita/hud not found"; exit 1; }
+          echo "H=$H" >> $GITHUB_ENV
+      - name: Build HUD plugin and settings VPK
+        run: cd $H && cmake -S . -B build && cmake --build build --verbose
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zerog_hud
+          path: |
+            ${{ env.H }}/build/zerog_hud.vpk
+            ${{ env.H }}/build/zghud.suprx
+
+  space:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: vitasdk/vitasdk:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Locate project
+        run: |
+          S=$(dirname "$(find . -path '*/vita/space/CMakeLists.txt' | awk '{print length($0), $0}' | sort -n | head -n1 | cut -d' ' -f2-)")
+          [ "$S" = "." ] && { echo "vita/space not found"; exit 1; }
+          echo "S=$S" >> $GITHUB_ENV
+      - name: Build launcher VPK
+        run: cd $S && cmake -S . -B build && cmake --build build --verbose
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zerog_space_vpk
+          path: ${{ env.S }}/build/zerog_space.vpk
+
+  player:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: vitasdk/vitasdk:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Locate project
+        run: |
+          P=$(dirname "$(find . -path '*/vita/player/CMakeLists.txt' | awk '{print length($0), $0}' | sort -n | head -n1 | cut -d' ' -f2-)")
+          [ "$P" = "." ] && { echo "vita/player not found"; exit 1; }
+          echo "P=$P" >> $GITHUB_ENV
+      - name: Build player VPK
+        run: cd $P && cmake -S . -B build && cmake --build build --verbose
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zerog_player_vpk
+          path: ${{ env.P }}/build/zerog_player.vpk
+
+  perf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: vitasdk/vitasdk:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Locate project
+        run: |
+          P=$(dirname "$(find . -path '*/vita/perf/CMakeLists.txt' | awk '{print length($0), $0}' | sort -n | head -n1 | cut -d' ' -f2-)")
+          [ "$P" = "." ] && { echo "vita/perf not found"; exit 1; }
+          echo "P=$P" >> $GITHUB_ENV
+      - name: Build perf VPK
+        run: cd $P && cmake -S . -B build && cmake --build build --verbose
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zerog_perf_vpk
+          path: ${{ env.P }}/build/zerog_perf.vpk
+
+  vitacontrol_pro3:
+    # Builds Hydr8gon/VitaControl at a pinned commit with our 8BitDo Pro 3 patch. Not the project's own rolling release.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: vitasdk/vitasdk:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch VitaControl at the pinned commit
+        run: |
+          git clone https://github.com/Hydr8gon/VitaControl /tmp/vc
+          cd /tmp/vc && git checkout 791a80bc21574f8265153998b4777343b0efd1c6
+          test "$(git rev-parse HEAD)" = 791a80bc21574f8265153998b4777343b0efd1c6
+      - name: Apply patch
+        run: |
+          D=$(dirname "$(find "$GITHUB_WORKSPACE" -name vitacontrol_pro3.patch | awk '{print length($0), $0}' | sort -n | head -n1 | cut -d' ' -f2-)")
+          cd /tmp/vc && git apply --check "$D/vitacontrol_pro3.patch" && git apply "$D/vitacontrol_pro3.patch"
+          git apply --check "$D/vitacontrol_bootguard.patch" && git apply "$D/vitacontrol_bootguard.patch"
+      - name: Build
+        run: |
+          cd /tmp/vc && cmake -S . -B build && cmake --build build --verbose
+          sha256sum build/vitacontrol.skprx
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vitacontrol_pro3_skprx
+          path: /tmp/vc/build/vitacontrol.skprx
