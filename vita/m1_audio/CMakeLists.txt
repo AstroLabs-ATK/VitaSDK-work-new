@@ -8,12 +8,14 @@ if(NOT DEFINED CMAKE_TOOLCHAIN_FILE)
 endif()
 project(zerog_m1 CXX)
 include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
-# NOTE: -Wl,-z,noseparate-code was tried here to work around a different vita-elf-create
-# complaint (newer binutils splitting code/rodata into their own segment), but with this
-# app's library set (vita2d+freetype+png+jpeg) it instead packs segment 0 so tightly that
-# vita-elf-create has no room left to inject its SCE metadata ("Cannot allocate N bytes for
-# SCE data at end of segment 0; segment 1 overlaps"). Left at the default layout instead;
-# unverified against a real build — if this trades one error for the other, report back.
+# vita-elf-create predates modern binutils and assumes a plain 2-segment (RX text, RW data)
+# layout. Removing -z noseparate-code alone did not change the "Cannot allocate N bytes for
+# SCE data at end of segment 0; segment 1 overlaps" error (same byte count either way), which
+# rules out code/rodata segment splitting as the cause. Trying -z norelro next: this toolchain
+# likely enables RELRO hardening by default, adding a PT_GNU_RELRO header vita-elf-create was
+# never written to expect. Unverified against a real build — if this doesn't change the error
+# either, report back with the next log so a third hypothesis can be tried.
+add_link_options(-Wl,-z,noseparate-code -Wl,-z,norelro)
 set(VITA_APP_NAME "ZERO-G M1")
 set(VITA_TITLEID "ZEROGM001")
 set(VITA_VERSION "01.00")
