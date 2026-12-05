@@ -97,7 +97,9 @@ jobs:
           git clone https://github.com/Ibrahim778/QuickMenuReborn /tmp/qmr
           cd /tmp/qmr && git checkout a3e067e
           vita-libs-gen QuickMenuReborn.yml /tmp/qmr_stubs
-          cd /tmp/qmr_stubs && cmake -S . -B build && cmake --build build && cmake --install build || true
+          make -C /tmp/qmr_stubs
+          ls /tmp/qmr_stubs/*.a
+          cp /tmp/qmr_stubs/*.a $VITASDK/arm-vita-eabi/lib/
       - name: Build the quick-menu widget plugin
         run: |
           cd $FX && cmake -S . -B buildq -DZGFX_BUILD_QMR=ON -DZGFX_QMR_DIR=/tmp/qmr/src && cmake --build buildq --target zgfx_qmr --verbose
