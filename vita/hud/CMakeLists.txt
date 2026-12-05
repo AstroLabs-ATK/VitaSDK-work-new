@@ -16,6 +16,12 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../include ${CMAKE_CURRENT_SO
 add_executable(zghud zghud.cpp)
 target_link_libraries(zghud SceDisplay_stub SceLibKernel_stub SceProcessmgr_stub ScePower_stub SceCtrl_stub SceIofilemgr_stub taihen_stub)
 set_target_properties(zghud PROPERTIES LINK_FLAGS "-nostartfiles")
+# vita_create_self's VITA_ELF_CREATE_FLAGS is a macro-scoped CACHE var that never clears
+# itself between calls in the same file, so a CONFIG given here would otherwise leak its
+# "-e plugin.yml" into zghud_app's own vita_create_self below (which has no plugin exports
+# and no module_start, causing "Could not find symbol 'module_start' for main export 'start'").
+unset(VITA_ELF_CREATE_FLAGS CACHE)
+unset(VITA_MAKE_FSELF_FLAGS CACHE)
 vita_create_self(zghud.suprx zghud CONFIG plugin.yml UNSAFE)
 
 add_executable(zghud_app app/main.cpp)
@@ -35,5 +41,7 @@ else()
   message(WARNING "vita2d not found: the settings app would have no screen")
   target_link_libraries(zghud_app SceCtrl_stub SceIofilemgr_stub SceLibKernel_stub)
 endif()
+unset(VITA_ELF_CREATE_FLAGS CACHE)
+unset(VITA_MAKE_FSELF_FLAGS CACHE)
 vita_create_self(zghud_app.self zghud_app UNSAFE)
 vita_create_vpk(zerog_hud.vpk ZEROGHUD1 zghud_app.self VERSION 01.00 NAME "ZERO-G HUD")
