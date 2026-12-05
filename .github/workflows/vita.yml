@@ -27,7 +27,7 @@ jobs:
         with:
           name: zerog_b5_vpk
           path: ${{ env.B5 }}/build/zerog_b5.vpk
-  m1:
+   m1:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     container: vitasdk/vitasdk:latest
@@ -47,6 +47,13 @@ jobs:
       - name: Build VPK
         run: |
           cd $M1 && cmake -S . -B build && cmake --build build --verbose
+      - name: Segment layout (diagnostic only, runs even if the build failed)
+        if: always()
+        run: |
+          echo "== program headers"; $VITASDK/bin/arm-vita-eabi-readelf -lW $M1/build/zerog_m1 || true
+          echo "== sections"; $VITASDK/bin/arm-vita-eabi-readelf -SW $M1/build/zerog_m1 || true
+          echo "== default linker script, layout lines"; $VITASDK/bin/arm-vita-eabi-ld --verbose | grep -n -i -E "SEGMENT|ALIGN *\(|PAGESIZE|SEARCH_DIR|\.data |\.text |\.rodata " || true
+          echo "== gcc link spec"; $VITASDK/bin/arm-vita-eabi-gcc -dumpspecs | grep -i -A3 "^\*link:" || true
       - uses: actions/upload-artifact@v4
         with:
           name: zerog_m1_vpk
