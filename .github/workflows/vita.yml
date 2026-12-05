@@ -28,3 +28,20 @@ jobs:
         with:
           name: zerog_b5_vpk
           path: ${{ env.B5 }}/build/zerog_b5.vpk
+
+  m1:
+    runs-on: ubuntu-latest
+    container: vitasdk/vitasdk:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build M1 VPK
+        run: |
+          cd zerog/vita/m1_audio
+          cmake -S . -B build
+          cmake --build build
+          ls -l build/*.vpk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zerog_m1_vpk
+          path: zerog/vita/m1_audio/build/zerog_m1.vpk
+          
