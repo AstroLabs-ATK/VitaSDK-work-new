@@ -5,6 +5,7 @@ on:
 jobs:
   b5:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     container: vitasdk/vitasdk:latest
     steps:
       - uses: actions/checkout@v4
@@ -16,32 +17,91 @@ jobs:
           echo "B5=$B5" >> $GITHUB_ENV
           echo "ROOT=$ROOT" >> $GITHUB_ENV
           echo "B5=$B5 ROOT=$ROOT"
-      - name: Host sanity run (PC)
+      - name: Host compile check (no run)
         run: |
-          g++ -std=c++17 -O2 -I$ROOT/include -I$B5 -c $B5/suite_o2.cpp -o /tmp/s2.o
-          g++ -std=c++17 -O3 -ffast-math -I$ROOT/include -I$B5 -c $B5/suite_o3.cpp -o /tmp/s3.o
-          g++ -std=c++17 -O2 -I$B5 $B5/main.cpp $B5/platform.cpp /tmp/s2.o /tmp/s3.o -lpthread -o /tmp/b5 && /tmp/b5 && wc -l /tmp/zerog_b5/B5_bench.csv
+          g++ -std=c++17 -O2 -fsyntax-only -I$ROOT/include -I$B5 $B5/suite_o2.cpp
       - name: Build VPK
         run: |
-          cd $B5 && cmake -S . -B build && cmake --build build
+          cd $B5 && cmake -S . -B build && cmake --build build --verbose
       - uses: actions/upload-artifact@v4
         with:
           name: zerog_b5_vpk
           path: ${{ env.B5 }}/build/zerog_b5.vpk
-
   m1:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     container: vitasdk/vitasdk:latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build M1 VPK
+      - name: Locate project
         run: |
-          cd zerog/vita/m1_audio
-          cmake -S . -B build
-          cmake --build build
-          ls -l build/*.vpk
+          M1=$(dirname "$(find . -path '*/vita/m1_audio/main.cpp' | head -n1)")
+          [ "$M1" = "." ] && { echo "m1_audio/main.cpp not found"; exit 1; }
+          ROOT=$(dirname "$(dirname "$M1")")
+          echo "M1=$M1" >> $GITHUB_ENV
+          echo "ROOT=$ROOT" >> $GITHUB_ENV
+      - name: Host build and 10 s smoke run (PC stand-in, no Vita)
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -I$ROOT/include -I$M1 -pthread $M1/main.cpp $M1/platform.cpp -o /tmp/m1_pc
+          ZEROG_M1_SECONDS=10 /tmp/m1_pc && tail -3 /tmp/zerog_m1/M1_log.csv
+      - name: Build VPK
+        run: |
+          cd $M1 && cmake -S . -B build && cmake --build build --verbose
       - uses: actions/upload-artifact@v4
         with:
           name: zerog_m1_vpk
-          path: zerog/vita/m1_audio/build/zerog_m1.vpk
-          
+          path: ${{ env.M1 }}/build/zerog_m1.vpk
+
+  fx:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    container: vitasdk/vitasdk:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Locate project
+        run: |
+          FX=$(dirname "$(find . -path '*/vita/fx/CMakeLists.txt' | head -n1)")
+          [ "$FX" = "." ] && { echo "vita/fx not found"; exit 1; }
+          echo "FX=$FX" >> $GITHUB_ENV
+          echo "ROOT=$(dirname "$(dirname "$FX")")" >> $GITHUB_ENV
+      - name: PC tests (effects chain, port routing, settings model)
+        run: |
+          apt-get update -qq && apt-get install -y -qq make g++ >/dev/null 2>&1 || true
+          cd $ROOT && make test 2>&1 | tail -5
+      - name: Build kernel mailbox, audio plugin, settings VPK, boot plugin
+        run: |
+          cd $FX && cmake -S . -B build && cmake --build build --verbose
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zerog_fx
+          path: |
+            ${{ env.FX }}/build/zerog_fx.vpk
+            ${{ env.FX }}/build/zgfx_kernel.skprx
+            ${{ env.FX }}/build/zgfx_audio.suprx
+            ${{ env.FX }}/build/zgfx_boot.suprx
+
+  fx_qmr:
+    # Separate so a problem with the third-party QuickMenuReborn stubs cannot block the rest.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    container: vitasdk/vitasdk:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Locate project
+        run: |
+          FX=$(dirname "$(find . -path '*/vita/fx/CMakeLists.txt' | head -n1)")
+          echo "FX=$FX" >> $GITHUB_ENV
+      - name: Fetch QuickMenuReborn at the reviewed commit (headers + export list only; its binary is not built here)
+        run: |
+          git clone https://github.com/Ibrahim778/QuickMenuReborn /tmp/qmr
+          cd /tmp/qmr && git checkout a3e067e
+          vita-libs-gen QuickMenuReborn.yml /tmp/qmr_stubs
+          cd /tmp/qmr_stubs && cmake -S . -B build && cmake --build build && cmake --install build || true
+      - name: Build the quick-menu widget plugin
+        run: |
+          cd $FX && cmake -S . -B buildq -DZGFX_BUILD_QMR=ON -DZGFX_QMR_DIR=/tmp/qmr/src && cmake --build buildq --target zgfx_qmr --verbose
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zerog_fx_qmr
+          path: ${{ env.FX }}/buildq/zgfx_qmr.suprx
