@@ -8,14 +8,9 @@ if(NOT DEFINED CMAKE_TOOLCHAIN_FILE)
 endif()
 project(zerog_m1 CXX)
 include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
-# vita-elf-create predates modern binutils and assumes a plain 2-segment (RX text, RW data)
-# layout. Removing -z noseparate-code alone did not change the "Cannot allocate N bytes for
-# SCE data at end of segment 0; segment 1 overlaps" error (same byte count either way), which
-# rules out code/rodata segment splitting as the cause. Trying -z norelro next: this toolchain
-# likely enables RELRO hardening by default, adding a PT_GNU_RELRO header vita-elf-create was
-# never written to expect. Unverified against a real build — if this doesn't change the error
-# either, report back with the next log so a third hypothesis can be tried.
-add_link_options(-Wl,-z,noseparate-code -Wl,-z,norelro)
+# Keep code and read-only data in one segment, like the other Vita apps here.
+# (-z norelro was tried for the m1 "segment 1 overlaps" error and changed nothing; removed.)
+add_link_options(-Wl,-z,noseparate-code)
 set(VITA_APP_NAME "ZERO-G M1")
 set(VITA_TITLEID "ZEROGM001")
 set(VITA_VERSION "01.00")
@@ -40,5 +35,11 @@ else()
   message(WARNING "vita2d not found: building without the status screen")
 endif()
 target_link_libraries(zerog_m1 ${M1_LIBS})
+# Diagnostic for the "Cannot allocate N bytes for SCE data at end of segment 0; segment 1 overlaps"
+# error: print the segment layout right after linking, so it shows up in the Build VPK log.
+# Changes nothing in the build output.
+add_custom_command(TARGET zerog_m1 POST_BUILD
+  COMMAND sh -c "echo '== ZEROG DIAG program headers'; $ENV{VITASDK}/bin/arm-vita-eabi-readelf -lW zerog_m1; echo '== ZEROG DIAG sections'; $ENV{VITASDK}/bin/arm-vita-eabi-readelf -SW zerog_m1; echo '== ZEROG DIAG linker script'; $ENV{VITASDK}/bin/arm-vita-eabi-ld --verbose | grep -n -i -E 'SEGMENT|ALIGN *[(]|PAGESIZE|[.]data |[.]text |[.]rodata ' ; true"
+  VERBATIM)
 vita_create_self(zerog_m1.self zerog_m1)
 vita_create_vpk(zerog_m1.vpk ${VITA_TITLEID} zerog_m1.self VERSION ${VITA_VERSION} NAME ${VITA_APP_NAME})
